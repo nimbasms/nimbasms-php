@@ -1,51 +1,45 @@
 <?php
 
-require_once 'vendor/autoload.php';
+namespace NimbaSMS;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\ClientInterface;
 
+class Account
+{
+    private ClientInterface $http;
 
-class Account {
-   private $this->_base_url;
-   private $this->_client;
+    public function __construct(ClientInterface $http)
+    {
+        $this->http = $http;
+    }
 
-   public function __construct($client)
-   {
-   		$this->_base_url = 'https://api.nimbasms.com';
-   		$this->_client = $client;
-   }
-
-   public function get()
-   {
-   		$response = $client->get('/accounts/');
-   		return $response->getBody();
-   }
+    public function get(): array
+    {
+        $response = $this->http->request('GET', 'accounts');
+        return json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+    }
 }
 
+class Client
+{
+    private const BASE_URI = 'https://api.nimbasms.com/v1/';
+    private const TIMEOUT = 30;
 
-class Client {
-	public $sid;
-	public $secret_key;
+    private ClientInterface $http;
+    private ?Account $accounts = null;
 
-	private $_accounts;
-	private $_messages;
-	private $_client;
+    public function __construct(string $sid, string $secretKey, ?ClientInterface $http = null)
+    {
+        $this->http = $http ?? new GuzzleClient([
+            'base_uri' => self::BASE_URI,
+            'auth' => [$sid, $secretKey],
+            'timeout' => self::TIMEOUT,
+        ]);
+    }
 
-	public function __construct($sid, $secret_key)
-	{
-		$this->sid = $sid;
-		$this->secret_key = $secret_key;
-		$this->_client = new GuzzleClient([
-		    'base_uri' => 'https://api.nimbasms.com',
-		    'auth' => [$sid, $secret_key]
-		]);
-	}
-
-	public function accounts()
-	{
-		if(!$this->_accounts){
-			$this->_accounts = Account($this->_client);
-		}
-		return $this->_accounts;
-	}
+    public function accounts(): Account
+    {
+        return $this->accounts ??= new Account($this->http);
+    }
 }
